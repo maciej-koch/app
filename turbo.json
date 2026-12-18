@@ -23,6 +23,7 @@
     },
     "dev": {
       "dependsOn": ["^build", "generate"],
+      "passThroughEnv": ["DATABASE_URL", "API_PORT", "API_URL"],
       "cache": false,
       "persistent": true
     }

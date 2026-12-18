@@ -9,6 +9,7 @@ export class DatabaseService extends PrismaClient implements OnModuleDestroy {
       adapter: new PrismaPg({
         connectionString: databaseUrl,
         // Without these, a database that doesn't answer blocks requests forever.
+        // Keep their sum below the web app's timeout in apps/web/lib/health.ts.
         connectionTimeoutMillis: 2_000,
         query_timeout: 3_000,
       }),
