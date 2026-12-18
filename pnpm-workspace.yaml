@@ -1,0 +1,20 @@
+packages:
+  - apps/*
+  - packages/*
+
+catalog:
+  '@types/node': 24.19.5
+  typescript: 6.0.3
+  zod: 4.6.7
+
+engineStrict: true
+
+onlyBuiltDependencies:
+  - "@prisma/engines"
+  - prisma
+
+# Optional native speed-ups that this repository doesn't need.
+ignoredBuiltDependencies:
+  - cpu-features
+  - protobufjs
+  - ssh2
