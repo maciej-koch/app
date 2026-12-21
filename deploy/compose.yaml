@@ -2,6 +2,13 @@
 # from outside: visitors come in through the Cloudflare Tunnel, see ADR-0001.
 #
 # To run it on your computer, use `pnpm production:up`, which adds compose.local.yaml.
+#
+# Settings on the server, in a file named .env next to this one:
+#   COMPOSE_PROFILES=production   starts the tunnel too
+#   TUNNEL_TOKEN                  from Cloudflare; without it the tunnel keeps restarting
+#   IMAGE_TAG                     which version of the web app and API to run
+#   POSTGRES_USER, POSTGRES_DB
+#   POSTGRES_PASSWORD             only letters and digits, as it becomes part of a URL
 name: maciej-koch-app-production
 
 # Settings that every service shares.
@@ -12,6 +19,13 @@ x-defaults: &defaults
     options:
       max-size: 10m
       max-file: "3"
+
+x-http-healthcheck: &http-healthcheck
+  interval: 30s
+  timeout: 10s
+  # Checks more often while starting, so that starting doesn't take 30 seconds.
+  start_period: 30s
+  start_interval: 2s
 
 services:
   # Connects out to Cloudflare and passes visitors' requests to http://caddy:80.
@@ -28,22 +42,21 @@ services:
 
   # Sends /api/* to the API and everything else to the web app.
   # The tunnel is set up in Cloudflare to look for the name `caddy`.
+  #
+  # Caddy reads the Caddyfile only when it starts. After changing that file, run:
+  #   docker compose up -d --force-recreate caddy
   caddy:
     <<: *defaults
     image: caddy:2.11-alpine
     user: "1000:1000"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-    # Doesn't wait for them to be healthy: if the API is down, visitors should
-    # still see the web app's friendly message.
-    depends_on: [web, api]
+    # Not the API: without it, visitors should still see the web app's friendly message.
+    depends_on: [web]
     healthcheck:
+      <<: *http-healthcheck
       # Checks Caddy together with the web app behind it.
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
-      interval: 30s
-      timeout: 10s
-      start_period: 30s
-      start_interval: 2s
     mem_limit: 64m
 
   web:
@@ -52,11 +65,8 @@ services:
     environment:
       API_URL: http://api:3001
     healthcheck:
+      <<: *http-healthcheck
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
-      interval: 30s
-      timeout: 10s
-      start_period: 30s
-      start_interval: 2s
     mem_limit: 256m
 
   api:
@@ -72,12 +82,9 @@ services:
       migrate:
         condition: service_completed_successfully
     healthcheck:
+      <<: *http-healthcheck
       # Fails when the API can't reach the database, because the answer is then 503.
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3001/api/health"]
-      interval: 30s
-      timeout: 10s
-      start_period: 30s
-      start_interval: 2s
     mem_limit: 256m
 
   # Runs once, brings the database schema up to date, and exits.
