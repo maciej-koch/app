@@ -42,6 +42,8 @@ pnpm test
 
 `pnpm test` needs Docker but not `pnpm db:up`: the API tests start their own temporary PostgreSQL and send real HTTP requests to the API.
 
+GitHub runs the same commands on every pull request, see `.github/workflows/pull-request.yml`. They must pass before it can be merged into `main`, and nobody can push to `main` directly.
+
 ## Health check
 
 `GET /api/health` answers with status 200 when everything works, and 503 when the API can't reach the database:
