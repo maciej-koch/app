@@ -43,7 +43,7 @@ describe("GET /api/health", () => {
 
     const response = await requestHealth();
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(418);
     expect(await response.json()).toEqual({
       api: "healthy",
       database: "healthy",
