@@ -1,0 +1,15 @@
+{
+	# Cloudflare handles public HTTPS, see ADR-0001.
+	auto_https off
+	# Caddy's control API isn't used.
+	admin off
+}
+
+:80 {
+	handle /api/* {
+		reverse_proxy api:3001
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

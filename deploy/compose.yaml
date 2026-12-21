@@ -1,0 +1,122 @@
+# The production setup. No service here has `ports:`, so nothing can be reached
+# from outside: visitors come in through the Cloudflare Tunnel, see ADR-0001.
+#
+# To run it on your computer, use `pnpm production:up`, which adds compose.local.yaml.
+name: maciej-koch-app-production
+
+# Settings that every service shares.
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  # Connects out to Cloudflare and passes visitors' requests to http://caddy:80.
+  # Only starts when COMPOSE_PROFILES=production is set, so not on your computer.
+  tunnel:
+    <<: *defaults
+    image: cloudflare/cloudflared:2026.12.2
+    profiles: [production]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [caddy]
+    mem_limit: 128m
+
+  # Sends /api/* to the API and everything else to the web app.
+  # The tunnel is set up in Cloudflare to look for the name `caddy`.
+  caddy:
+    <<: *defaults
+    image: caddy:2.11-alpine
+    user: "1000:1000"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    # Doesn't wait for them to be healthy: if the API is down, visitors should
+    # still see the web app's friendly message.
+    depends_on: [web, api]
+    healthcheck:
+      # Checks Caddy together with the web app behind it.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      start_interval: 2s
+    mem_limit: 64m
+
+  web:
+    <<: *defaults
+    image: ghcr.io/maciej-koch/app-web:${IMAGE_TAG:-local}
+    environment:
+      API_URL: http://api:3001
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      start_interval: 2s
+    mem_limit: 256m
+
+  api:
+    <<: *defaults
+    image: &api-image ghcr.io/maciej-koch/app-api:${IMAGE_TAG:-local}
+    environment:
+      DATABASE_URL: &database-url postgresql://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@db:5432/${POSTGRES_DB:?}
+      API_PORT: 3001
+    depends_on:
+      db:
+        condition: service_healthy
+      # A failed migration ends with an error, and then the API isn't started.
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # Fails when the API can't reach the database, because the answer is then 503.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3001/api/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      start_interval: 2s
+    mem_limit: 256m
+
+  # Runs once, brings the database schema up to date, and exits.
+  #
+  # When updating a running server, run this first by itself:
+  #   docker compose run --rm migrate
+  # `docker compose up` alone removes the old API before it migrates, so a failed
+  # migration would leave no API running.
+  migrate:
+    <<: *defaults
+    image: *api-image
+    restart: "no"
+    command: node_modules/.bin/prisma migrate deploy
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 256m
+
+  db:
+    <<: *defaults
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+    # Lives outside the container, so it survives recreating it.
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 2s
+    # Time to finish writing before Docker stops it by force.
+    stop_grace_period: 30s
+    mem_limit: 384m
+
+volumes:
+  db-data:

@@ -8,6 +8,9 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Builds a self-contained server for the production image, see Dockerfile.
+  output: "standalone",
+  outputFileTracingRoot: resolve(process.cwd(), "../.."),
   // Stop `next dev` from writing its own AGENTS.md; ours is the root CLAUDE.md.
   agentRules: false,
   experimental: { agentUpgrade: false },
