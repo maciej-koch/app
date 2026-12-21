@@ -1,0 +1,21 @@
+# Never sent to Docker, so none of it can end up in an image.
+.git
+.github
+**/.env
+**/.env.*
+
+# Installed and built again inside the image.
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/*.tsbuildinfo
+apps/api/src/generated
+
+# Not needed to build, so changing them doesn't cause a rebuild.
+**/*.md
+apps/api/test
+compose.yaml
+deploy
+docs
+Dockerfile

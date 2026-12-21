@@ -10,6 +10,8 @@ A deliberately small web app where people register, log in and see their own det
 | `apps/api`        | API: NestJS, Prisma. All endpoints live under `/api`                            |
 | `packages/shared` | Zod schemas for requests and responses, used by both the web app and the API    |
 | `compose.yaml`    | PostgreSQL for local development                                                |
+| `Dockerfile`      | Builds the production images of the web app and the API                         |
+| `deploy`          | The production setup: Docker Compose and Caddy                                  |
 
 pnpm manages the packages, and Turborepo runs tasks across them in the right order.
 
@@ -43,6 +45,27 @@ pnpm test
 `pnpm test` needs Docker but not `pnpm db:up`: the API tests start their own temporary PostgreSQL and send real HTTP requests to the API.
 
 GitHub runs the same commands on every pull request, see `.github/workflows/pull-request.yml`. They must pass before it can be merged into `main`, and nobody can push to `main` directly.
+
+## Run the production containers on your computer
+
+This builds the same images that the server will use, and starts them with PostgreSQL behind Caddy, the internal router. It needs Docker and the `.env` file, but not `pnpm db:up` or `pnpm dev`.
+
+```sh
+pnpm production:up
+```
+
+The first build takes a few minutes; later ones reuse most of it. Open <http://localhost:8080>. The API answers at <http://localhost:8080/api/health>.
+
+Stop it with `pnpm production:down`. Its data is kept in its own Docker volume, separate from the development database.
+
+To look inside while it is running:
+
+```sh
+docker compose -p maciej-koch-app-production ps -a       # state of each container
+docker compose -p maciej-koch-app-production logs api    # logs of one service
+```
+
+`migrate` should show `Exited (0)`: it updates the database schema once and then stops.
 
 ## Health check
 

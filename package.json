@@ -13,7 +13,9 @@
     "lint": "turbo run lint",
     "test": "turbo run test",
     "db:up": "docker compose up -d --wait db",
-    "db:down": "docker compose down"
+    "db:down": "docker compose down",
+    "production:up": "docker compose --env-file .env -f deploy/compose.yaml -f deploy/compose.local.yaml up --build --detach --wait",
+    "production:down": "docker compose --env-file .env -f deploy/compose.yaml -f deploy/compose.local.yaml down"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

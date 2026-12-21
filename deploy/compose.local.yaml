@@ -1,0 +1,23 @@
+# Added on top of compose.yaml to run the production setup on your computer.
+# Never used on the server.
+
+services:
+  # The only way in, and only from this computer.
+  caddy:
+    ports:
+      - "127.0.0.1:${PRODUCTION_PORT:-8080}:80"
+
+  # Build the images here instead of downloading them.
+  web:
+    build:
+      context: ..
+      target: web
+
+  api:
+    build:
+      context: ..
+      target: api
+
+  # Uses the image built for `api`.
+  migrate:
+    pull_policy: never
