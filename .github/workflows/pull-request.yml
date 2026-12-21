@@ -1,0 +1,49 @@
+name: Pull request
+
+on:
+  pull_request:
+
+# The code only needs to be read, so the job's token can do nothing else.
+permissions:
+  contents: read
+
+# A new push to the same pull request replaces the run that is still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The branch rules on `main` require this job by name. Renaming it blocks every
+  # pull request until the rules are changed too.
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # Actions are pinned to a commit, because a tag can be moved to other code.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Takes the version from `packageManager` in package.json.
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install packages
+        run: pnpm install --frozen-lockfile
+
+      - name: Type checks
+        run: pnpm typecheck
+
+      - name: Linting
+        run: pnpm lint
+
+      # The tests start their own PostgreSQL in Docker, which the runner includes.
+      - name: API tests
+        run: pnpm test
