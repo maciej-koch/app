@@ -42,7 +42,7 @@ pnpm test
 
 `pnpm test` needs Docker but not `pnpm db:up`: the API tests start their own temporary PostgreSQL and send real HTTP requests to the API.
 
-GitHub runs the same three commands on every pull request, see `.github/workflows/pull-request.yml`.
+GitHub runs the same commands on every pull request, see `.github/workflows/pull-request.yml`. They must pass before it can be merged into `main`, and nobody can push to `main` directly.
 
 ## Health check
 
